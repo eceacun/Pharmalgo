@@ -1,0 +1,21 @@
+name: pharmalgo
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - rdkit
+  - pandas
+  - scikit-learn
+  - numpy
+  - pytorch
+  - torchvision
+  - torchaudio
+  - tqdm
+  - matplotlib
+  - jupyterlab
+  - chembl_webresource_client
+  - pip
+  - pip:
+      - torch-geometric
+      - deepchem
