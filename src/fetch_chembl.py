@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """
-Asetilkolinesteraz (AChE) bioaktivite verisini ChEMBL'den çeker ve RDKit ile işler.
+Belirtilen hedef protein için ChEMBL’den bioaktivite verisini çeker ve RDKit ile işler.
 
 Adımlar:
-1. ChEMBL'de AChE hedefini (hedef CHEMBL220) sorgula.
+1. ChEMBL'de belirtilen hedefi (hedef CHEMBLxxxx) sorgula.
 2. IC50, Ki, EC50, Kd gibi bioaktiviteleri molar birimlerle al.
 3. pChEMBL (-log10 molar konsantrasyon) değerine dönüştürerek tutarlılık sağla.
 4. RDKit ile SMILES'leri temizle (tuzları kaldır, nötrleştir, kanonikal hale getir).
 5. Modelleme için temizlenmiş veriyi CSV dosyasına kaydet.
 
 Kullanım:
-    python src/fetch_chembl.py
+    python src/fetch_chembl.py --target CHEMBL220
+
+Argümanlar:
+    --target   : ChEMBL hedef ID (varsayılan: CHEMBL220)
+    --limit    : İlk N aktiviteyi çek (test için, opsiyonel)
 """
 
 import os
@@ -20,29 +24,23 @@ from rdkit import Chem
 from rdkit.Chem import SaltRemover
 from chembl_webresource_client.new_client import new_client
 
-# Sabitler
-TARGET_CHEMBL_ID = "CHEMBL220"  # İnsan asetilkolinesterazi (AChE)
-OUTPUT_DIR = "data"
-OUTPUT_FILE = "ache_bioactivity.csv"
-
-def fetch_ache_activities(limit=None):
-    """AChE için ChEMBL'den bioaktivite verilerini çek."""
-    print(f"Hedef {TARGET_CHEMBL_ID} için ChEMBL'den aktiviteler çekiliyor...")
+def fetch_activities(target_chembl_id, limit=None):
+    """Belirtilen hedef için ChEMBL'den bioaktivite verilerini çek."""
+    print(f"Hedef {target_chembl_id} için ChEMBL'den aktiviteler çekiliyor...")
     target = new_client.target
     # Hedef detaylarını al
-    target_obj = target.get(TARGET_CHEMBL_ID)
+    target_obj = target.get(target_chembl_id)
     print(f"Hedef: {target_obj['target_chembl_id']} - {target_obj['pref_name']}")
 
     # Hedef için aktiviteleri al
     activity = new_client.activity
     # İsteğe bağlı limit ile aktiviteleri çek
-    acts = activity.filter(target_chembl_id=TARGET_CHEMBL_ID)
+    acts = activity.filter(target_chembl_id=target_chembl_id)
     print(f"Toplam {len(acts)} aktivite bulundu.")
 
     # Limit belirtilmişse uygula
     if limit is not None:
         print(f"İşlem için {limit} aktiviteyle sınırlanıyor.")
-        # Queryset'i listeye çevir ve dilimle (ancak bu tüm aktiviteleri API'den çeker, yine de early break yaparız)
         acts_list = []
         for i, act in enumerate(acts):
             if i >= limit:
@@ -147,11 +145,17 @@ def preprocess_activities(df):
     return df
 
 def main():
-    # Çıktı dizini oluştur
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    import argparse
+    parser = argparse.ArgumentParser(description='Belirtilen hedef protein için ChEMBL’den veri çek ve ön işle.')
+    parser.add_argument('--target', default='CHEMBL220', help='ChEMBL hedef ID (varsayılan: CHEMBL220)')
+    parser.add_argument('--limit', type=int, default=None, help='İlk N aktiviteyi çek (test için, opsiyonel)')
+    args = parser.parse_args()
 
-    # Veriyi çek (test için 1000 ile sınırla)
-    df_raw = fetch_ache_activities(limit=1000)
+    # Çıktı dizini oluştur
+    os.makedirs("data", exist_ok=True)
+
+    # Veriyi çek
+    df_raw = fetch_activities(args.target, args.limit)
     if df_raw.empty:
         print("Veri çekilemedi. Çıkılıyor.")
         return
@@ -167,7 +171,7 @@ def main():
     df_to_save = df_processed[save_cols]
 
     # CSV'ye kaydet
-    output_path = os.path.join(OUTPUT_DIR, OUTPUT_FILE)
+    output_path = os.path.join("data", f"{args.target}_bioactivity.csv")
     df_to_save.to_csv(output_path, index=False)
     print(f"İşlenmiş veri {output_path} dosyasına kaydedildi.")
     print(f"Sütunlar: {df_to_save.columns.tolist()}")

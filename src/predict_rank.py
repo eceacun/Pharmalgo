@@ -1,32 +1,23 @@
 #!/usr/bin/env python3
 """
 Eğitilmiş model kullanarak molekülleri tahmini pChEMBL değerine göre sıralar.
-
 Kullanım:
-    python src/predict_rank.py --input candidate_molecules.csv --output ranked.csv --top 10
+    python src/predict_rank.py --input candidate_molecules.csv --output ranked.csv --top 10 --target CHEMBL220
 
 Argümanlar:
     --input   : Girdi CSV dosyası (SMILES sütunu adı 'smiles' veya 'clean_smiles' olmalı)
     --output  : Çıktı CSV dosyası (sıralanmış molekülleri ve tahmini pChEMBL içerir)
-    --top     : En iyi kaç molekülü gösterilecek (varsayılan: 10)
-    --model   : Model dosyası (varsayılan: models/ache_rf_model.joblib)
-    --scaler  : Ölçekleyici dosyası (varsayılan: models/ache_scaler.joblib)
-
-Örnek girdi CSV formatı:
-    molecule_id,smiles
-    CHEMBL123,CCOc1nn(-c2cccc(OCc3ccccc3)c2)c(=O)o1
-    ...
-
-Çıktı CSV formatı:
-    molecule_id,smiles,predicted_pchembl
-    CHEMBL123,CCOc1nn(-c2cccc(OCc3ccccc3)c2)c(=O)o1,7.5
-    ...
+    --top     : En iyi kaç molekülü gösterilecek (varsayılan: 10). 0 veya negatif değer tüm molekülleri sıralı şekilde gösterir.
+    --target  : Hedef ChEMBL ID (model ve scaleri yüklemek için kullanılır, varsayılan: CHEMBL220)
+    --model   : Model dosyası yolu (opsiyonel, varsayılan: models/<target>_rf_model.joblib)
+    --scaler  : Ölçekleyici dosyası yolu (opsiyonel, varsayılan: models/<target>_scaler.joblib)
+    --open    : Çıktı dosyası oluşturulduktan sonra varsayılan uygulamada açar (opsiyonel)
 """
-
 import os
 import argparse
 import pandas as pd
 import numpy as np
+import webbrowser
 from rdkit import Chem
 from rdkit.Chem import AllChem
 import joblib
@@ -58,11 +49,19 @@ def featurize_smiles(smiles_list, radius=2, n_bits=2048):
 def main():
     parser = argparse.ArgumentParser(description='Molekülleri tahmini pChEMBL değerine göre sırala.')
     parser.add_argument('--input', required=True, help='Girdi CSV dosyası (SMILES sütunu içermeli)')
-    parser.add_argument('--output', required=True, help='Çıktı CSV dosyası')
-    parser.add_argument('--top', type=int, default=10, help='En iyi kaç molekülü gösterilecek (varsayılan: 10)')
-    parser.add_argument('--model', default='models/ache_rf_model.joblib', help='Model dosyası yolu')
-    parser.add_argument('--scaler', default='models/ache_scaler.joblib', help='Ölçekleyici dosyası yolu')
+    parser.add_argument('--output', required=True, help='Çıktı CSV dosyası (sıralanmış molekülleri ve tahmini pChEMBL içerir)')
+    parser.add_argument('--top', type=int, default=10, help='En iyi kaç molekülü gösterilecek (varsayılan: 10). 0 veya negatif değer tüm molekülleri sıralı şekilde gösterir.')
+    parser.add_argument('--target', default='CHEMBL220', help='Hedef ChEMBL ID (model ve scaleri yüklemek için kullanılır, varsayılan: CHEMBL220)')
+    parser.add_argument('--model', default=None, help='Model dosyası yolu (opsiyonel, varsayılan: models/<target>_rf_model.joblib)')
+    parser.add_argument('--scaler', default=None, help='Ölçekleyici dosyası yolu (opsiyonel, varsayılan: models/<target>_scaler.joblib)')
+    parser.add_argument('--open', action='store_true', help='Çıktı dosyası oluşturulduktan sonra varsayılan uygulamada açar')
     args = parser.parse_args()
+
+    # Model ve scaler yollarını belirle
+    if args.model is None:
+        args.model = os.path.join("models", f"{args.target}_rf_model.joblib")
+    if args.scaler is None:
+        args.scaler = os.path.join("models", f"{args.target}_scaler.joblib")
 
     # Model ve ölçekleyiciyi yükle
     model, scaler = load_model_scaler(args.model, args.scaler)
@@ -97,8 +96,11 @@ def main():
     # Tahmini pChEMBL azalan şekilde sırala
     df_sorted = df_input.sort_values(by='predicted_pchembl', ascending=False)
 
-    # En iyi N molekülü al
-    df_top = df_sorted.head(args.top)
+    # En iyi N molekülü al (0 veya negatifse tümünü al)
+    if args.top > 0:
+        df_top = df_sorted.head(args.top)
+    else:
+        df_top = df_sorted
 
     # Çıktıyı kaydet
     print(f"Sonuçlar kaydediliyor: {args.output}")
@@ -111,8 +113,15 @@ def main():
     output_cols.extend([smiles_col, 'predicted_pchembl'])
     df_top[output_cols].to_csv(args.output, index=False)
 
-    print(f"En iyi {args.top} molekül:")
+    print(f"En iyi {args.top if args.top > 0 else 'tüm'} molekül:")
     print(df_top[output_cols].to_string(index=False))
+
+    # İsteğe bağlı olarak çıktı dosyasını aç
+    if args.open:
+        abs_path = os.path.abspath(args.output)
+        print(f"Çıktı dosyası açılıyor: {abs_path}")
+        # file:// URL şeklinde webbrowser ile aç
+        webbrowser.open(f'file://{abs_path}')
 
 if __name__ == "__main__":
     main()

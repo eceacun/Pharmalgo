@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-AChE aktivitesi için Random Forest regresyon modeli eğitir.
+Belirtilen hedef protein için Random Forest regresyon modeli eğitir.
 
 Adımlar:
-1. İşlenmiş veriyi yükle (data/ache_bioactivity.csv)
+1. İşlenmiş veriyi yükle (data/<target>_bioactivity.csv)
 2. SMILES'den Morgan parmak izi özelliklerini çıkar
 3. Veriyi eğitim ve test setlerine böl
 4. Random Forest regresyon modeli eğit
@@ -11,7 +11,10 @@ Adımlar:
 6. Modeli ve ölçekleyiciyi disk üzerinde kaydet
 
 Kullanım:
-    python src/model_train.py
+    python src/model_train.py --target CHEMBL220
+
+Argümanlar:
+    --target   : ChEMBL hedef ID (varsayılan: CHEMBL220)
 """
 
 import os
@@ -25,16 +28,11 @@ from sklearn.metrics import r2_score, mean_squared_error
 from sklearn.preprocessing import StandardScaler
 import joblib
 
-# Sabitler
-DATA_PATH = "data/ache_bioactivity.csv"
-MODEL_DIR = "models"
-MODEL_PATH = os.path.join(MODEL_DIR, "ache_rf_model.joblib")
-SCALER_PATH = os.path.join(MODEL_DIR, "ache_scaler.joblib")
-
-def load_data():
+def load_data(target):
     """Veri setini yükle ve temel kontrolleri yap."""
-    print(f"Veri yükleniyor: {DATA_PATH}")
-    df = pd.read_csv(DATA_PATH)
+    data_path = os.path.join("data", f"{target}_bioactivity.csv")
+    print(f"Veri yükleniyor: {data_path}")
+    df = pd.read_csv(data_path)
     print(f"Veri seti boyutu: {df.shape}")
     print(f"Sütunlar: {df.columns.tolist()}")
     print("\nİlk 5 satır:")
@@ -99,17 +97,24 @@ def train_model(X, y):
 
     return rf, scaler, (X_train, X_test, y_train, y_test)
 
-def save_model(model, scaler):
+def save_model(model, scaler, target):
     """Modeli ve ölçekleyiciyi disk üzerinde kaydet."""
-    os.makedirs(MODEL_DIR, exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
-    joblib.dump(scaler, SCALER_PATH)
-    print(f"Model kaydedildi: {MODEL_PATH}")
-    print(f"Ölçekleyici kaydedildi: {SCALER_PATH}")
+    os.makedirs("models", exist_ok=True)
+    model_path = os.path.join("models", f"{target}_rf_model.joblib")
+    scaler_path = os.path.join("models", f"{target}_scaler.joblib")
+    joblib.dump(model, model_path)
+    joblib.dump(scaler, scaler_path)
+    print(f"Model kaydedildi: {model_path}")
+    print(f"Ölçekleyici kaydedildi: {scaler_path}")
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description='Belirtilen hedef protein için Random Forest regresyon modeli eğitir.')
+    parser.add_argument('--target', default='CHEMBL220', help='ChEMBL hedef ID (varsayılan: CHEMBL220)')
+    args = parser.parse_args()
+
     # 1. Veri yükle
-    df = load_data()
+    df = load_data(args.target)
 
     # 2. Özellik çıkarımı
     X = featurize_smiles(df)
@@ -119,7 +124,7 @@ def main():
     model, scaler, _ = train_model(X, y)
 
     # 4. Modeli kaydet
-    save_model(model, scaler)
+    save_model(model, scaler, args.target)
 
     print("\nEğitim tamamlandı!")
 
