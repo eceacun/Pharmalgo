@@ -3,7 +3,7 @@
 #   make all        # fetch, train, predict sırayla çalıştır
 #   make fetch      # sadece veri çekimi ve ön işleme yap
 #   make train      # sadece model eğitimi yap
-#   make predict    # küçük bir test seti (İşlenmiş verinin ilk 10 moléculasi) üzerinde tahmin ve sıralama yap
+#   make predict    # küçük bir test seti (İşlenmiş verinin ilk 10 molekülü) üzerinde tahmin ve sıralama yap
 #   make clean      # geçici test dosyalarını sil
 #   make help       # bu yardımı göster
 

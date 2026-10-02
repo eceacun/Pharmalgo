@@ -1,0 +1,9 @@
+services:
+  pharmalgo:
+    build: .
+    # Bilgisayarındaki proje klasörünü konteynerin içine bağlar;
+    # kodda yaptığın değişiklikler anında konteynerde de görünür
+    volumes:
+      - .:/workspace
+    # Konteyner kapanmasın diye açık tutar
+    command: sleep infinity
