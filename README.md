@@ -105,9 +105,10 @@ python src/predict_rank.py --input data/test_candidates.csv --output data/ranked
 
 ## Lisans
 
-Bu proje eğitim ve araştırma amaçlıdır. Lisans bilgileri ilerite eklenecektir.
+Bu proje eğitim ve araştırma amaçlıdır.
 
-## İletişim
+## 👩‍💻 Geliştirici
 
-Proje kurucusu: [Ece Acun]
-E-mail: [eceacun632@gmail.com]
+**Ece Acun**
+* GitHub: [@eceacun](https://github.com/eceacun)
+* E-posta: eceacun05@gmail.com
